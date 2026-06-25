@@ -124,20 +124,65 @@ const Bullet = struct {
     }
 };
 
+const Invador = struct {
+    position_x: f32,
+    position_y: f32,
+    width: f32,
+    height: f32,
+    isActive: bool,
+    speed: f32,
+
+    pub fn init(position_x: f32, position_y: f32, width: f32, height: f32) @This() {
+        return .{
+            .position_x = position_x,
+            .position_y = position_y,
+            .width = width,
+            .height = height,
+            .isActive = true,
+            .speed = 5.0,
+        };
+    }
+
+    pub fn draw(self: *@This()) void {
+        if (self.isActive) {
+            rl.drawRectangle(@intFromFloat(self.position_x), @intFromFloat(self.position_y), @intFromFloat(self.width), @intFromFloat(self.height), rl.Color.green);
+        }
+    }
+
+    pub fn update(self: *@This(), dx: f32, dy: f32) void {
+        self.position_x += dx;
+        self.position_y += dy;
+    }
+};
+
 pub fn main() anyerror!void {
-    const screenWidth = 800;
-    const screenHeight = 450;
+    const screenWidth = 1000;
+    const screenHeight = 600;
 
     const maxBullets = 10;
     const bulletWidth = 4.0;
     const bulletHeight = 10.0;
 
-    rl.initWindow(screenWidth, screenHeight, "zvaders");
-    defer rl.closeWindow();
-
     const playerWidth = 50.0;
     const playerHeight = 20.0;
 
+    const invadorWidth = 40.0;
+    const invadorHeight = 30.0;
+    const invadorSpacingX = 60.0;
+    const invadorSpacingY = 40.0;
+    const invadorStartX = 100.0;
+    const invadorStartY = 50.0;
+    const invedorrows = 5;
+    const invedorcolumns = 11;
+    const inveadorDropDistance = 10.0;
+
+    const invedorSpeed = 10.0;
+    const invedorMoveDelay = 30;
+    var invedorDirection: f32 = 1.0;
+    var invedorMoveTimer: i32 = 0;
+
+    rl.initWindow(screenWidth, screenHeight, "zvaders");
+    defer rl.closeWindow();
     var player = Player.init(
         @as(f32, screenWidth) / 2 - playerWidth / 2,
         @as(f32, screenHeight) - playerHeight - 4,
@@ -152,6 +197,16 @@ pub fn main() anyerror!void {
     }
 
     rl.setTargetFPS(60);
+
+    var invadors: [invedorrows][invedorcolumns]Invador = undefined;
+
+    for (&invadors, 0..) |*row, rowIndex| {
+        for (row, 0..) |*invador, columnIndex| {
+            const x = invadorStartX + @as(f32, @floatFromInt(columnIndex)) * invadorSpacingX;
+            const y = invadorStartY + @as(f32, @floatFromInt(rowIndex)) * invadorSpacingY;
+            invador.* = Invador.init(x, y, invadorWidth, invadorHeight);
+        }
+    }
 
     while (!rl.windowShouldClose()) {
         rl.beginDrawing();
@@ -177,8 +232,51 @@ pub fn main() anyerror!void {
 
         player.draw();
 
+        for (&invadors) |*row| {
+            for (row) |*invador| {
+                invador.draw();
+            }
+        }
+
         for (&bullets) |*bullet| {
             bullet.draw();
+        }
+
+        invedorMoveTimer += 1;
+
+        if (invedorMoveTimer >= invedorMoveDelay) {
+            invedorMoveTimer = 0;
+
+            var hitEdge = false;
+            for (&invadors) |*row| {
+                for (row) |*invador| {
+                    const next_x = invador.position_x + (invedorDirection * invedorSpeed);
+                    if (next_x < 0 or next_x + invadorWidth > @as(f32, @floatFromInt(rl.getScreenWidth()))) {
+                        hitEdge = true;
+                        break;
+                    }
+
+                    // invador.update(invedorDirection * invedorSpeed, 0);
+                }
+                if (hitEdge) {
+                    break;
+                }
+            }
+
+            if (hitEdge) {
+                invedorDirection *= -1.0;
+                for (&invadors) |*row| {
+                    for (row) |*invador| {
+                        invador.update(0, inveadorDropDistance);
+                    }
+                }
+            } else {
+                for (&invadors) |*row| {
+                    for (row) |*invador| {
+                        invador.update(invedorDirection * invedorSpeed, 0);
+                    }
+                }
+            }
         }
 
         rl.drawText("zvaders game is here", 200, 200, 20, rl.Color.green);
